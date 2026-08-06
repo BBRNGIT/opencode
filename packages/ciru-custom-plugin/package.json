@@ -1,0 +1,17 @@
+{
+  "name": "@ciru/custom-plugin",
+  "version": "0.1.0",
+  "description": "Custom OpenCode plugin exposing a ciru_status tool — part of the ciru-custom fork of anomalyco/opencode.",
+  "type": "module",
+  "license": "MIT",
+  "main": "index.ts",
+  "files": ["index.ts", "README.md"],
+  "scripts": {
+    "build": "bun build index.ts --outdir=dist --external=@opencode-ai/plugin --external=zod",
+    "typecheck": "bunx tsc --noEmit --skipLibCheck index.ts"
+  },
+  "dependencies": {
+    "@opencode-ai/plugin": "workspace:*",
+    "zod": "catalog:"
+  }
+}
