@@ -1,0 +1,17 @@
+{
+  "name": "@ciru/harness",
+  "version": "0.1.0",
+  "description": "ciru harness plugin: attach file/folder prompts into OpenCode context + mirror ciru modes onto OpenCode CodeMode. Extends @ciru/custom-plugin on fork branch ciru-harness.",
+  "type": "module",
+  "license": "MIT",
+  "main": "index.ts",
+  "files": ["index.ts", "README.md"],
+  "scripts": {
+    "build": "bun build index.ts --outdir=dist --external=@opencode-ai/plugin --external=zod",
+    "typecheck": "tsgo --noEmit"
+  },
+  "dependencies": {
+    "@opencode-ai/plugin": "workspace:*",
+    "zod": "catalog:"
+  }
+}
