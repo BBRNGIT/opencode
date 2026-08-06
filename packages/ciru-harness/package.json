@@ -8,7 +8,8 @@
   "files": ["index.ts", "README.md"],
   "scripts": {
     "build": "bun build index.ts --outdir=dist --external=@opencode-ai/plugin --external=zod",
-    "typecheck": "tsgo --noEmit"
+    "typecheck": "tsgo --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "@opencode-ai/plugin": "workspace:*",

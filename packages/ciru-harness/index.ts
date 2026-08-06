@@ -1,4 +1,5 @@
 import { readdir, readFile, stat } from "node:fs/promises"
+import { watch } from "node:fs"
 import { join } from "node:path"
 
 import { z } from "zod"
@@ -15,6 +16,9 @@ import { tool, type Plugin, type ToolContext, type ToolResult } from "@opencode-
  *    the mode's instructions (incl. permission denies) to the system prompt on demand.
  *
  * Additive plugin only; no core-loader edits. Mirrors `ciru-custom-plugin`.
+ *
+ * P1 (Stage 2): `ciru_attach` now supports `--watch` for directories — changes to the
+ * watched folder are re-read and the injected prompt is updated live (re-inject per turn).
  */
 
 const MODES: Record<string, string> = {
@@ -27,6 +31,8 @@ const MODES: Record<string, string> = {
 
 // in-process registry (per OpenCode session process)
 const attached: string[] = []
+const attachedIndex: Map<string, number> = new Map()
+const watchers = new Map<string, ReturnType<typeof watch>>()
 let modeInstructions = ""
 
 async function readPrompts(path: string): Promise<string> {
@@ -52,30 +58,51 @@ export const CiruHarnessPlugin: Plugin = async () => {
 		tool: {
 			ciru_attach: tool({
 				description:
-					"Attach a file or folder of ciru-style prompts and inject them into the running session's system context (injected along every payload via the system prompt).",
+					"Attach a file or folder of ciru-style prompts and inject them into the running session's system context (injected along every payload via the system prompt). With --watch on a directory, re-reads and updates the injected prompt on file changes.",
 				args: {
 					path: z.string().describe("Path to a file or folder of prompts (relative to cwd or absolute)."),
 					append: z.boolean().describe("If true, append to existing prompts; else replace.").default(false),
+					watch: z.boolean().describe("If true and path is a directory, re-inject on file changes.").default(false),
 				},
 				async execute(args, ctx: ToolContext): Promise<ToolResult> {
 					const target = join(ctx.directory, args.path)
 					const text = await readPrompts(target).catch((e: any) => {
 						throw new Error(`ciru_attach: cannot read ${args.path}: ${e?.message ?? e}`)
 					})
-					if (args.append) attached.push(text)
-					else {
-						attached.length = 0
+					if (args.append) {
 						attached.push(text)
+						attachedIndex.set(target, attached.length - 1)
+					} else {
+						attached.length = 0
+						attachedIndex.clear()
+						attached.push(text)
+						attachedIndex.set(target, 0)
+					}
+					// P1 folder watch: live re-inject on file change (directory only).
+					if (args.watch && (await stat(target).catch(() => null))?.isDirectory()) {
+						watchers.get(target)?.close()
+						const w = watch(target, { persistent: false }, async () => {
+							const next = await readPrompts(target).catch(() => "")
+							const idx = attachedIndex.get(target)
+							if (idx !== undefined) attached[idx] = next
+						})
+						watchers.set(target, w)
+					} else {
+						const w = watchers.get(target)
+						if (w) {
+							w.close()
+							watchers.delete(target)
+						}
 					}
 					return {
 						title: "ciru attach",
-						output: `injected ${attached.length} prompt bundle(s), ${text.length} chars from ${args.path}`,
+						output: `injected ${attached.length} prompt bundle(s), ${text.length} chars from ${args.path}${args.watch ? " (watching)" : ""}`,
 					}
 				},
 			}),
 			ciru_mode: tool({
 				description:
-					"Mirror a ciru mode (ciru-reviewer | ciru-prober | default) onto OpenCode: its instructions and permission denies are appended to the system prompt on demand.",
+					"Mirror a ciru mode (ciru-reviewer | ciru-prober | default) onto OpenCode: its instructions and permission denies are appended to the system prompt on next turn.",
 				args: {
 					mode: z.string().describe("ciru mode slug."),
 				},
