@@ -1,8 +1,10 @@
 {
+  "$schema": "https://json.schemastore.org/tsconfig/tsconfig.json",
   "extends": "@tsconfig/bun/tsconfig.json",
   "compilerOptions": {
-    "types": ["node"],
-    "lib": ["es2022", "DOM"]
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": [],
+    "noUncheckedIndexedAccess": false
   },
   "include": ["index.ts"]
 }
